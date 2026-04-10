@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Studio Amulet AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * { font-family: 'Sarabun', sans-serif; }
+        body { background: #050508; }
+        .gradient-gold { background: linear-gradient(135deg, #b8860b, #ffd700, #b8860b); }
+        .drop-zone { border: 2px dashed rgba(212,175,55,0.4); transition: all 0.3s; }
+        .drop-zone.drag-over, .drop-zone:hover { border-color:#ffd700; background:rgba(212,175,55,0.07); }
+        .drop-zone.has-file { border-color:#22c55e; background:rgba(34,197,94,0.08); }
+        @keyframes spin { to { transform:rotate(360deg); } }
+        .spinner { animation: spin 1s linear infinite; }
+        @keyframes pulse-ring {
+            0%   { box-shadow:0 0 0 0 rgba(255,215,0,0.5); }
+            70%  { box-shadow:0 0 0 14px rgba(255,215,0,0); }
+            100% { box-shadow:0 0 0 0 rgba(255,215,0,0); }
+        }
+        .pulse-gold { animation: pulse-ring 2s infinite; }
+        @keyframes fadein { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+        .fadein { animation: fadein 0.35s ease forwards; }
+        input[type=range] { accent-color:#ffd700; }
+        .bg-swatch { width:34px;height:34px;border-radius:10px;border:2px solid transparent;cursor:pointer;transition:all 0.2s; }
+        .bg-swatch.active,.bg-swatch:hover { border-color:#ffd700;transform:scale(1.1); }
+        .tab-btn { transition:all 0.2s; }
+        .tab-btn.active { background:#ffd700;color:#0a0a0f;font-weight:700; }
+        .tab-btn:not(.active) { background:#1e1e2a;color:#9ca3af; }
+        .mode-btn { transition:all 0.2s; flex:1; padding:10px 0; border-radius:12px; font-weight:600; font-size:14px; }
+        .mode-btn.active { background:#ffd700; color:#111; }
+        .mode-btn:not(.active) { color:#9ca3af; }
+        /* AI Preset chips */
+        .ai-preset { background:rgba(255,255,255,0.06); color:#9ca3af; border:1px solid rgba(255,255,255,0.08); }
+        .ai-preset:hover { background:rgba(255,215,0,0.12); color:#fcd34d; border-color:rgba(255,215,0,0.3); }
+        .ai-preset.active { background:rgba(255,215,0,0.18); color:#fde68a; border-color:rgba(255,215,0,0.5); font-weight:700; }
+
+        .poster-zone { border:2px dashed rgba(212,175,55,0.35); border-radius:16px; cursor:pointer;
+            background:rgba(255,255,255,0.02); transition:all 0.2s; min-height:110px;
+            display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; }
+        .poster-zone:hover { border-color:#ffd700; background:rgba(212,175,55,0.06); }
+        .poster-zone.has-file { border-color:#22c55e; background:rgba(34,197,94,0.07); }
+        .poster-zone img { width:100%; height:100px; object-fit:cover; border-radius:12px; }
+    </style>
+</head>
+<body class="min-h-screen text-white">
+
+<!-- HEADER -->
+<header class="border-b border-gray-800/60 px-4 py-3 sticky top-0 z-20 bg-gray-950/90 backdrop-blur">
+    <div class="max-w-lg mx-auto flex items-center gap-3">
+        <div class="w-9 h-9 gradient-gold rounded-xl flex items-center justify-center text-gray-900 text-lg font-black">✦</div>
+        <div>
+            <h1 class="text-base font-bold text-yellow-400 leading-tight">Studio Amulet AI</h1>
+            <p class="text-xs text-gray-500">ถ่ายรูปพระ · ลบพื้นหลัง · สร้างโปสเตอร์</p>
+        </div>
+        <span class="ml-auto text-xs bg-green-900/40 text-green-400 border border-green-700/50 px-2 py-0.5 rounded-full">FREE</span>
+    </div>
+</header>
+
+<!-- MODE SWITCHER -->
+<div class="max-w-lg mx-auto px-4 pt-4 pb-1">
+    <div class="flex gap-1 bg-gray-900/80 p-1 rounded-2xl">
+        <button id="mode-bg-btn" class="mode-btn active">✂️ ลบพื้นหลัง</button>
+        <button id="mode-poster-btn" class="mode-btn">🎨 สร้างโปสเตอร์</button>
+    </div>
+</div>
+
+<main class="max-w-lg mx-auto px-4 py-4 space-y-4">
+
+<!-- ════════════════════════════════════════════════
+     MODE 1 : BG REMOVAL
+═════════════════════════════════════════════════ -->
+<div id="mode-bg-wrap">
+
+    <!-- UPLOAD -->
+    <section id="upload-section" class="fadein">
+        <p class="text-center text-gray-400 text-sm mb-4">อัพโหลดรูปพระหรือถ่ายรูปจากกล้อง</p>
+        <div id="dropzone" class="drop-zone rounded-2xl p-10 text-center cursor-pointer bg-gray-900/60 mb-3 select-none">
+            <div class="text-5xl mb-3">🪬</div>
+            <p class="text-gray-200 font-semibold mb-1">วาง หรือคลิกเพื่อเลือกรูป</p>
+            <p class="text-gray-500 text-xs">รองรับ JPG · PNG · WEBP · HEIC</p>
+            <input type="file" id="file-input" accept="image/*" class="hidden">
+        </div>
+        <button id="camera-btn"
+            class="w-full gradient-gold text-gray-900 font-bold py-4 rounded-2xl flex items-center justify-center gap-3 text-base pulse-gold hover:opacity-90 active:scale-95 transition-transform">
+            <span class="text-xl">📷</span> ถ่ายรูปจากกล้อง
+        </button>
+        <input type="file" id="camera-input" accept="image/*" capture="environment" class="hidden">
+        <div class="mt-4 bg-gray-900/50 rounded-xl p-3 border border-gray-800/50">
+            <p class="text-xs text-yellow-500 font-semibold mb-1">💡 เคล็ดลับ</p>
+            <ul class="text-xs text-gray-400 space-y-0.5 list-disc list-inside">
+                <li>ถ่ายพระบนพื้นสีอ่อน/สม่ำเสมอ จะได้ผลดีที่สุด</li>
+                <li>แสงสว่างเพียงพอ ไม่มีเงาทับพระ</li>
+                <li>ถ่ายใกล้ ๆ ให้พระชัดเจน</li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- PROCESSING -->
+    <section id="processing-section" class="hidden text-center py-16 fadein">
+        <div class="relative w-24 h-24 mx-auto mb-6">
+            <div class="absolute inset-0 border-4 border-yellow-400/20 rounded-full"></div>
+            <div class="absolute inset-0 border-4 border-yellow-400 border-t-transparent rounded-full spinner"></div>
+            <div class="absolute inset-2 flex items-center justify-center text-2xl">🪬</div>
+        </div>
+        <h2 id="processing-text" class="text-lg font-bold text-yellow-400 mb-1">กำลังประมวลผล...</h2>
+        <p id="processing-sub" class="text-gray-400 text-sm">AI กำลังลบพื้นหลัง</p>
+    </section>
+
+    <!-- RESULT -->
+    <section id="result-section" class="hidden fadein space-y-4">
+        <div class="flex gap-2 rounded-xl overflow-hidden p-1 bg-gray-900">
+            <button id="tab-result"   class="tab-btn active flex-1 py-2 rounded-lg text-sm">✨ ผลลัพธ์</button>
+            <button id="tab-original" class="tab-btn flex-1 py-2 rounded-lg text-sm">🖼 ต้นฉบับ</button>
+        </div>
+        <div id="img-container"
+            class="relative rounded-2xl overflow-hidden flex items-center justify-center"
+            style="min-height:260px; background:#000">
+            <img id="result-img" class="max-w-full max-h-[55vh] object-contain" alt="ผลลัพธ์">
+        </div>
+        <div class="bg-gray-900/80 rounded-2xl p-4 border border-gray-800/60 space-y-4">
+            <p class="text-yellow-400 font-bold text-sm">⚙️ ปรับแต่งภาพ</p>
+            <div>
+                <div class="flex justify-between text-xs text-gray-400 mb-1">
+                    <span>ความคม</span><span id="sharpen-val" class="text-yellow-300">50</span>
+                </div>
+                <input type="range" id="sharpen-slider" min="0" max="100" value="50" class="w-full h-2">
+            </div>
+            <div>
+                <div class="flex justify-between text-xs text-gray-400 mb-1">
+                    <span>ความสว่าง</span><span id="brightness-val" class="text-yellow-300">5</span>
+                </div>
+                <input type="range" id="brightness-slider" min="-50" max="80" value="5" class="w-full h-2">
+            </div>
+            <div>
+                <div class="flex justify-between text-xs text-gray-400 mb-1">
+                    <span>คอนทราสต์</span><span id="contrast-val" class="text-yellow-300">20</span>
+                </div>
+                <input type="range" id="contrast-slider" min="-30" max="100" value="20" class="w-full h-2">
+            </div>
+            <div>
+                <div class="flex justify-between text-xs text-gray-400 mb-1">
+                    <span>ความสดของสี</span><span id="saturation-val" class="text-yellow-300">20</span>
+                </div>
+                <input type="range" id="saturation-slider" min="-50" max="100" value="20" class="w-full h-2">
+            </div>
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <p class="text-xs text-gray-400">สีพื้นหลัง</p>
+                    <button id="reset-orig-color"
+                        class="text-xs text-yellow-400 hover:text-yellow-300 flex items-center gap-1 transition-colors">
+                        ↺ คืนสีต้นฉบับ
+                    </button>
+                </div>
+                <div class="flex gap-2 flex-wrap items-center">
+                    <!-- สีต้นฉบับ (ตรวจจับอัตโนมัติ) -->
+                    <div class="relative">
+                        <button id="orig-color-swatch" class="bg-swatch active" style="background:#888" data-color="#888888" title="สีต้นฉบับ"></button>
+                        <span class="absolute -top-1.5 left-1/2 -translate-x-1/2 text-yellow-300 text-xs leading-none" style="font-size:9px">ต้นฉบับ</span>
+                    </div>
+                    <!-- สีดำ -->
+                    <button class="bg-swatch" style="background:#000000" data-color="#000000" title="ดำ"></button>
+                    <!-- Navy -->
+                    <button class="bg-swatch" style="background:#0d1b4b" data-color="#0d1b4b" title="น้ำเงิน"></button>
+                    <!-- น้ำตาลเข้ม -->
+                    <button class="bg-swatch" style="background:#1a0a00" data-color="#1a0a00" title="น้ำตาล"></button>
+                    <!-- ขาว -->
+                    <button class="bg-swatch border-gray-600" style="background:#ffffff" data-color="#ffffff" title="ขาว"></button>
+                    <!-- ครีม -->
+                    <button class="bg-swatch border-gray-600" style="background:#e8e0d0" data-color="#e8e0d0" title="ครีม"></button>
+                    <!-- เลือกสีเอง -->
+                    <label class="bg-swatch flex items-center justify-center cursor-pointer overflow-hidden border-gray-600 relative" title="เลือกสีเอง"
+                        style="background:conic-gradient(from 0deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)">
+                        <input type="color" id="custom-color-picker" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full">
+                    </label>
+                </div>
+                <!-- แสดงสีปัจจุบัน -->
+                <div class="flex items-center gap-2 mt-2">
+                    <div id="current-color-preview" class="w-5 h-5 rounded-md border border-gray-600" style="background:#888"></div>
+                    <span id="current-color-hex" class="text-xs text-gray-400 font-mono">#888888</span>
+                    <span class="text-xs text-gray-600 ml-auto">สีปัจจุบัน</span>
+                </div>
+            </div>
+            <button id="apply-btn"
+                class="w-full bg-gray-700 hover:bg-gray-600 py-3 rounded-xl text-sm font-bold transition-colors">
+                🔄 ประมวลผลใหม่
+            </button>
+        </div>
+
+        <!-- ══ AI SMART ENHANCE (Nano Banana 2 / Gemini) ══ -->
+        <div class="bg-gradient-to-br from-gray-900/90 to-gray-800/60 rounded-2xl p-4 border border-yellow-500/20 space-y-3">
+            <div class="flex items-center gap-2">
+                <span class="text-lg">🤖</span>
+                <div>
+                    <p class="text-yellow-400 font-bold text-sm leading-tight">AI Smart Enhance</p>
+                    <p class="text-gray-500 text-xs">ขับเคลื่อนด้วย Nano Banana 2 / Gemini Flash</p>
+                </div>
+                <span id="ai-status-dot" class="ml-auto w-2 h-2 rounded-full bg-gray-600" title="ตรวจสอบสถานะ"></span>
+            </div>
+
+            <!-- Preset Chips -->
+            <div class="flex flex-wrap gap-1.5">
+                <button class="ai-preset active text-xs px-3 py-1.5 rounded-full font-semibold transition-all"
+                    data-preset="enhance">✨ เพิ่มความคม</button>
+                <button class="ai-preset text-xs px-3 py-1.5 rounded-full font-semibold transition-all"
+                    data-preset="light">💡 Studio Light</button>
+                <button class="ai-preset text-xs px-3 py-1.5 rounded-full font-semibold transition-all"
+                    data-preset="color">🎨 ปรับสีอัตโนมัติ</button>
+                <button class="ai-preset text-xs px-3 py-1.5 rounded-full font-semibold transition-all"
+                    data-preset="upscale">🔮 4K Quality</button>
+                <button class="ai-preset text-xs px-3 py-1.5 rounded-full font-semibold transition-all"
+                    data-preset="dramatic">🌑 Dramatic</button>
+                <button class="ai-preset text-xs px-3 py-1.5 rounded-full font-semibold"
+                    data-preset="custom">✏️ Custom</button>
+            </div>
+
+            <!-- Custom prompt (ซ่อนถ้าไม่ได้เลือก custom) -->
+            <div id="custom-prompt-wrap" class="hidden">
+                <input type="text" id="ai-custom-prompt" maxlength="200"
+                    placeholder="เช่น เพิ่มประกายทอง ทำให้ดูเก่าแบบ vintage..."
+                    class="w-full bg-gray-800 border border-gray-600 rounded-xl px-3 py-2 text-white placeholder-gray-500 focus:border-yellow-500 focus:outline-none text-xs">
+            </div>
+
+            <!-- Enhance Button -->
+            <button id="ai-enhance-btn"
+                class="w-full bg-gradient-to-r from-yellow-500 to-yellow-400 text-gray-900 font-bold py-3 rounded-xl flex items-center justify-center gap-2 text-sm hover:from-yellow-400 hover:to-yellow-300 active:scale-95 transition-all">
+                <span id="ai-btn-icon">🚀</span>
+                <span id="ai-btn-text">แต่งภาพด้วย AI</span>
+            </button>
+
+            <!-- Loading / Result preview -->
+            <div id="ai-loading" class="hidden text-center py-2">
+                <div class="inline-flex items-center gap-2 text-yellow-400 text-sm">
+                    <div class="w-4 h-4 border-2 border-yellow-400 border-t-transparent rounded-full spinner"></div>
+                    <span id="ai-loading-text">Gemini กำลังแต่งภาพ...</span>
+                </div>
+            </div>
+
+            <!-- AI Result -->
+            <div id="ai-result-wrap" class="hidden space-y-2">
+                <div class="flex items-center justify-between">
+                    <p class="text-xs text-green-400 font-semibold">✅ AI แต่งภาพเสร็จแล้ว</p>
+                    <div class="flex gap-1">
+                        <button id="ai-apply-result" class="text-xs bg-yellow-400 text-gray-900 px-2 py-1 rounded-lg font-bold">ใช้รูปนี้</button>
+                        <button id="ai-discard-result" class="text-xs bg-gray-700 text-gray-300 px-2 py-1 rounded-lg">ยกเลิก</button>
+                    </div>
+                </div>
+                <img id="ai-preview-img" class="w-full rounded-xl border border-gray-700" alt="AI result">
+            </div>
+        </div>
+        <div class="flex gap-3">
+            <button id="download-btn"
+                class="flex-1 gradient-gold text-gray-900 font-bold py-4 rounded-2xl flex items-center justify-center gap-2 hover:opacity-90 active:scale-95 transition-transform text-sm">
+                💾 ดาวน์โหลด
+            </button>
+            <button id="new-photo-btn"
+                class="flex-1 bg-gray-800 hover:bg-gray-700 text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 active:scale-95 transition-transform text-sm">
+                📷 รูปใหม่
+            </button>
+        </div>
+    </section>
+
+</div><!-- end mode-bg-wrap -->
+
+
+<!-- ════════════════════════════════════════════════
+     MODE 2 : POSTER CREATION
+═════════════════════════════════════════════════ -->
+<div id="mode-poster-wrap" class="hidden fadein space-y-4">
+
+    <p class="text-center text-gray-400 text-sm">อัพโหลดรูปพระ 3 ใบ + รูปพระเกจิ 1 ใบ</p>
+
+    <!-- 4 Upload Zones: 2x2 Grid -->
+    <div class="grid grid-cols-2 gap-3">
+
+        <!-- Amulet 1 (Main) -->
+        <div id="pz-0" class="poster-zone p-3" onclick="document.getElementById('pi-0').click()">
+            <input type="file" id="pi-0" accept="image/*" class="hidden">
+            <div id="pz-0-preview" class="w-full text-center">
+                <div class="text-3xl">🪬</div>
+                <p class="text-xs text-gray-400 mt-1">พระ 1 (หลัก)</p>
+                <p class="text-xs text-yellow-500">ขนาดใหญ่ ซ้าย</p>
+            </div>
+        </div>
+
+        <!-- Amulet 2 -->
+        <div id="pz-1" class="poster-zone p-3" onclick="document.getElementById('pi-1').click()">
+            <input type="file" id="pi-1" accept="image/*" class="hidden">
+            <div id="pz-1-preview" class="w-full text-center">
+                <div class="text-3xl">🪬</div>
+                <p class="text-xs text-gray-400 mt-1">พระ 2</p>
+                <p class="text-xs text-yellow-500">บน ขวา</p>
+            </div>
+        </div>
+
+        <!-- Amulet 3 -->
+        <div id="pz-2" class="poster-zone p-3" onclick="document.getElementById('pi-2').click()">
+            <input type="file" id="pi-2" accept="image/*" class="hidden">
+            <div id="pz-2-preview" class="w-full text-center">
+                <div class="text-3xl">🪬</div>
+                <p class="text-xs text-gray-400 mt-1">พระ 3</p>
+                <p class="text-xs text-yellow-500">ล่าง ขวา</p>
+            </div>
+        </div>
+
+        <!-- Monk -->
+        <div id="pz-3" class="poster-zone p-3" onclick="document.getElementById('pi-3').click()">
+            <input type="file" id="pi-3" accept="image/*" class="hidden">
+            <div id="pz-3-preview" class="w-full text-center">
+                <div class="text-3xl">🧘</div>
+                <p class="text-xs text-gray-400 mt-1">รูปพระเกจิ</p>
+                <p class="text-xs text-yellow-500">พื้นหลัง</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Text inputs -->
+    <div class="space-y-2">
+        <div class="relative">
+            <input type="text" id="poster-text1" maxlength="40"
+                placeholder="ข้อความหลัก เช่น หลวงพ่อโบ้ย วัดมะนาว"
+                class="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:border-yellow-500 focus:outline-none text-sm">
+            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-600 text-xs">หัวข้อ</span>
+        </div>
+        <div class="relative">
+            <input type="text" id="poster-text2" maxlength="50"
+                placeholder="ข้อความรอง เช่น รุ่นแรก ปี 2515 เนื้อทองแดง"
+                class="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:border-yellow-500 focus:outline-none text-sm">
+            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-600 text-xs">รอง</span>
+        </div>
+    </div>
+
+    <!-- Fixed Template Badge -->
+    <div class="flex items-center gap-2 bg-gray-900/60 rounded-xl px-3 py-2 border border-yellow-500/20">
+        <span class="text-yellow-400 text-sm">🎬</span>
+        <div>
+            <p class="text-xs text-yellow-400 font-bold leading-tight">Cinematic Template</p>
+            <p class="text-xs text-gray-500">พระหลักซ้าย · 2 พระขวา · พระเกจิพื้นหลัง</p>
+        </div>
+        <span class="ml-auto text-xs bg-yellow-400/10 text-yellow-400 border border-yellow-500/30 px-2 py-0.5 rounded-full">Fixed</span>
+    </div>
+
+    <!-- Generate Button -->
+    <button id="generate-btn"
+        class="w-full gradient-gold text-gray-900 font-bold py-4 rounded-2xl flex items-center justify-center gap-3 text-base hover:opacity-90 active:scale-95 transition-transform">
+        <span class="text-xl">✨</span> ลบพื้นหลัง + สร้างโปสเตอร์
+    </button>
+
+    <!-- Progress UI (แสดงระหว่างประมวลผล) -->
+    <div id="poster-generating" class="hidden bg-gray-900/90 rounded-2xl p-5 border border-gray-700 space-y-4">
+        <div class="flex items-center gap-3 mb-1">
+            <div class="w-7 h-7 border-3 border-yellow-400 border-t-transparent rounded-full spinner flex-shrink-0" style="border-width:3px"></div>
+            <p id="poster-gen-text" class="text-yellow-400 font-bold text-sm">กำลังประมวลผล...</p>
+        </div>
+        <div class="space-y-2" id="poster-steps">
+            <div id="ps-1" class="flex items-center gap-2 text-xs text-gray-500">
+                <span id="ps-1-icon">⏳</span> ลบพื้นหลังพระ 1
+            </div>
+            <div id="ps-2" class="flex items-center gap-2 text-xs text-gray-500">
+                <span id="ps-2-icon">⏳</span> ลบพื้นหลังพระ 2
+            </div>
+            <div id="ps-3" class="flex items-center gap-2 text-xs text-gray-500">
+                <span id="ps-3-icon">⏳</span> ลบพื้นหลังพระ 3
+            </div>
+            <div id="ps-4" class="flex items-center gap-2 text-xs text-gray-500">
+                <span id="ps-4-icon">⏳</span> สร้างโปสเตอร์
+            </div>
+        </div>
+        <div class="bg-gray-800 rounded-full h-1.5 overflow-hidden">
+            <div id="poster-prog-bar" class="h-full bg-yellow-400 transition-all duration-700" style="width:0%"></div>
+        </div>
+    </div>
+
+    <!-- Poster Preview -->
+    <div id="poster-preview" class="hidden fadein space-y-3">
+        <p class="text-center text-xs text-gray-400">ผลลัพธ์ — กดดาวน์โหลดเพื่อบันทึก</p>
+        <div class="rounded-2xl overflow-hidden border border-gray-700">
+            <img id="poster-img" class="w-full" alt="โปสเตอร์">
+        </div>
+        <div class="flex gap-3">
+            <button id="poster-download-btn"
+                class="flex-1 gradient-gold text-gray-900 font-bold py-4 rounded-2xl flex items-center justify-center gap-2 text-sm hover:opacity-90 active:scale-95 transition-transform">
+                💾 ดาวน์โหลด
+            </button>
+            <button id="poster-reset-btn"
+                class="flex-1 bg-gray-800 text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 text-sm active:scale-95 transition-transform">
+                🔄 สร้างใหม่
+            </button>
+        </div>
+    </div>
+
+</div><!-- end mode-poster-wrap -->
+
+</main>
+
+<canvas id="work-canvas" class="hidden"></canvas>
+<canvas id="poster-canvas" class="hidden"></canvas>
+
+<script>
+// ════════════════════════════════════════════
+//  MODE SWITCHING
+// ════════════════════════════════════════════
+const modeBgBtn     = document.getElementById('mode-bg-btn');
+const modePosterBtn = document.getElementById('mode-poster-btn');
+const modeBgWrap    = document.getElementById('mode-bg-wrap');
+const modePosterWrap= document.getElementById('mode-poster-wrap');
+
+modeBgBtn.addEventListener('click', () => {
+    modeBgBtn.classList.add('active'); modePosterBtn.classList.remove('active');
+    modeBgWrap.classList.remove('hidden'); modePosterWrap.classList.add('hidden');
+});
+modePosterBtn.addEventListener('click', () => {
+    modePosterBtn.classList.add('active'); modeBgBtn.classList.remove('active');
+    modePosterWrap.classList.remove('hidden'); modeBgWrap.classList.add('hidden');
+});
+
+// ════════════════════════════════════════════
+//  MODE 1: BG REMOVAL
+// ════════════════════════════════════════════
+let originalDataURL  = null;
+let removedBgBlob    = null;
+let currentBgColor   = '#000000';
+let detectedBgColor  = '#000000'; // สีพื้นหลังที่ตรวจจับได้จากรูปต้นฉบับ
+
+const S = id => document.getElementById(id);
+const uploadSection     = S('upload-section');
+const processingSection = S('processing-section');
+const resultSection     = S('result-section');
+const dropzone          = S('dropzone');
+const fileInput         = S('file-input');
+const cameraInput       = S('camera-input');
+const resultImg         = S('result-img');
+const imgContainer      = S('img-container');
+const workCanvas        = S('work-canvas');
+const sharpenSlider     = S('sharpen-slider');
+const brightnessSlider  = S('brightness-slider');
+const contrastSlider    = S('contrast-slider');
+const saturationSlider  = S('saturation-slider');
+
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+dropzone.addEventListener('drop', e => {
+    e.preventDefault(); dropzone.classList.remove('drag-over');
+    if (e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', e => { if (e.target.files[0]) processFile(e.target.files[0]); });
+S('camera-btn').addEventListener('click', () => cameraInput.click());
+cameraInput.addEventListener('change', e => { if (e.target.files[0]) processFile(e.target.files[0]); });
+
+sharpenSlider.addEventListener('input',    () => S('sharpen-val').textContent    = sharpenSlider.value);
+brightnessSlider.addEventListener('input', () => S('brightness-val').textContent = brightnessSlider.value);
+contrastSlider.addEventListener('input',   () => S('contrast-val').textContent   = contrastSlider.value);
+saturationSlider.addEventListener('input', () => S('saturation-val').textContent = saturationSlider.value);
+
+// ─── COLOR UI HELPERS ───
+function setActiveBgColor(color) {
+    currentBgColor = color;
+    imgContainer.style.background = color;
+    S('current-color-preview').style.background = color;
+    S('current-color-hex').textContent = color;
+}
+
+function activateSwatch(clickedBtn) {
+    document.querySelectorAll('.bg-swatch').forEach(b => b.classList.remove('active'));
+    clickedBtn.classList.add('active');
+}
+
+// Preset swatches (ทุกปุ่มที่มี data-color)
+document.querySelectorAll('.bg-swatch[data-color]').forEach(btn => {
+    btn.addEventListener('click', () => {
+        activateSwatch(btn);
+        setActiveBgColor(btn.dataset.color);
+    });
+});
+
+// Custom color picker (color wheel)
+S('custom-color-picker').addEventListener('input', e => {
+    const color = e.target.value;
+    activateSwatch(e.target.closest('label'));
+    setActiveBgColor(color);
+});
+
+// Reset กลับสีต้นฉบับ
+S('reset-orig-color').addEventListener('click', () => {
+    activateSwatch(S('orig-color-swatch'));
+    setActiveBgColor(detectedBgColor);
+    if (removedBgBlob) applyEnhancements(removedBgBlob);
+});
+
+S('tab-result').addEventListener('click', () => {
+    if (!removedBgBlob) return;
+    S('tab-result').classList.add('active'); S('tab-original').classList.remove('active');
+    applyEnhancements(removedBgBlob);
+});
+S('tab-original').addEventListener('click', () => {
+    if (!originalDataURL) return;
+    S('tab-original').classList.add('active'); S('tab-result').classList.remove('active');
+    resultImg.src = originalDataURL;
+    imgContainer.style.background = 'transparent';
+});
+
+S('apply-btn').addEventListener('click', async () => {
+    if (!removedBgBlob) return;
+    S('apply-btn').textContent = '⏳ กำลังประมวลผล...';
+    S('apply-btn').disabled = true;
+    await applyEnhancements(removedBgBlob);
+    S('apply-btn').textContent = '🔄 ประมวลผลใหม่';
+    S('apply-btn').disabled = false;
+});
+S('download-btn').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = resultImg.src; a.download = `amulet_${Date.now()}.png`; a.click();
+});
+S('new-photo-btn').addEventListener('click', () => {
+    originalDataURL = null; removedBgBlob = null;
+    fileInput.value = ''; cameraInput.value = '';
+    showBgSection('upload');
+});
+
+// ─── ตรวจจับสีพื้นหลังจากขอบรูป ───
+function detectBgColor(img) {
+    const c = document.createElement('canvas');
+    const scale = Math.min(300 / img.naturalWidth, 300 / img.naturalHeight, 1);
+    c.width  = Math.round(img.naturalWidth  * scale);
+    c.height = Math.round(img.naturalHeight * scale);
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+
+    const W = c.width, H = c.height;
+    const pw = Math.max(4, Math.round(W * 0.1));
+    const ph = Math.max(4, Math.round(H * 0.1));
+
+    // สุ่มตัวอย่างจาก 4 มุม + กึ่งกลางขอบ (พื้นที่ที่มักเป็นพื้นหลัง)
+    const regions = [
+        ctx.getImageData(0,        0,        pw, ph),   // TL
+        ctx.getImageData(W - pw,   0,        pw, ph),   // TR
+        ctx.getImageData(0,        H - ph,   pw, ph),   // BL
+        ctx.getImageData(W - pw,   H - ph,   pw, ph),   // BR
+        ctx.getImageData((W-pw)/2, 0,        pw, ph),   // TC
+        ctx.getImageData((W-pw)/2, H - ph,   pw, ph),   // BC
+        ctx.getImageData(0,        (H-ph)/2, pw, ph),   // ML
+        ctx.getImageData(W - pw,   (H-ph)/2, pw, ph),   // MR
+    ];
+
+    let rS = 0, gS = 0, bS = 0, n = 0;
+    for (const r of regions) {
+        for (let i = 0; i < r.data.length; i += 4) {
+            if (r.data[i + 3] > 180) {
+                rS += r.data[i]; gS += r.data[i+1]; bS += r.data[i+2]; n++;
+            }
+        }
+    }
+    if (n === 0) return '#000000';
+    const hex = v => Math.round(v / n).toString(16).padStart(2, '0');
+    return `#${hex(rS)}${hex(gS)}${hex(bS)}`;
+}
+
+// อัพเดท swatch สีต้นฉบับใน UI
+function applyDetectedColor(color) {
+    detectedBgColor = color;
+    const swatch = S('orig-color-swatch');
+    swatch.style.background = color;
+    swatch.dataset.color    = color;
+    activateSwatch(swatch);
+    setActiveBgColor(color);
+}
+
+async function processFile(file) {
+    showBgSection('processing');
+    S('processing-text').textContent = 'กำลังตรวจสอบสีพื้นหลัง...';
+    S('processing-sub').textContent  = '';
+    originalDataURL = await fileToDataURL(file);
+
+    // ตรวจจับสีพื้นหลังต้นฉบับก่อนลบ
+    const origImg = await blobToImage(file);
+    const detected = detectBgColor(origImg);
+    applyDetectedColor(detected);
+
+    S('processing-text').textContent = 'กำลังประมวลผล...';
+    S('processing-sub').textContent  = 'AI กำลังลบพื้นหลัง';
+
+    try {
+        const resized = await resizeImage(file, 1024);
+        const form = new FormData();
+        form.append('image', resized, 'image.jpg');
+        const resp = await fetch('/api/remove-bg', { method: 'POST', body: form });
+        if (!resp.ok) { const e = await resp.json(); throw new Error(e.error); }
+        removedBgBlob = await resp.blob();
+        S('processing-text').textContent = 'กำลังเพิ่มความคม...';
+        await applyEnhancements(removedBgBlob);
+        setTimeout(() => showBgSection('result'), 300);
+    } catch (err) {
+        alert('❌ เกิดข้อผิดพลาด:\n' + err.message);
+        showBgSection('upload');
+    }
+}
+
+async function applyEnhancements(blob) {
+    const img = await blobToImage(blob);
+    const pad = 48, W = img.naturalWidth + pad*2, H = img.naturalHeight + pad*2;
+    workCanvas.width = W; workCanvas.height = H;
+    const ctx = workCanvas.getContext('2d');
+    ctx.fillStyle = currentBgColor;
+    ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(img, pad, pad);
+    const sharpen    = parseInt(sharpenSlider.value) / 100;
+    const brightness = parseInt(brightnessSlider.value);
+    const contrast   = parseInt(contrastSlider.value);
+    const saturation = parseInt(saturationSlider.value) / 100 + 1;
+    if (sharpen > 0) applySharpen(ctx, W, H, sharpen);
+    applyBCS(ctx, W, H, brightness, contrast, saturation);
+    resultImg.src = workCanvas.toDataURL('image/png');
+    imgContainer.style.background = currentBgColor;
+}
+
+function applySharpen(ctx, W, H, amount) {
+    const imgData = ctx.getImageData(0, 0, W, H);
+    const src = new Uint8ClampedArray(imgData.data), dst = imgData.data;
+    const k = [0,-1,0,-1,5,-1,0,-1,0];
+    for (let y=1; y<H-1; y++) for (let x=1; x<W-1; x++) {
+        const i = (y*W+x)*4;
+        if (src[i+3] < 10) continue;
+        for (let c=0; c<3; c++) {
+            let v=0;
+            for (let dy=-1; dy<=1; dy++) for (let dx=-1; dx<=1; dx++)
+                v += src[((y+dy)*W+(x+dx))*4+c] * k[(dy+1)*3+(dx+1)];
+            dst[i+c] = clamp(src[i+c]*(1-amount) + v*amount);
+        }
+    }
+    ctx.putImageData(imgData, 0, 0);
+}
+
+function applyBCS(ctx, W, H, brightness, contrast, saturation) {
+    const imgData = ctx.getImageData(0, 0, W, H), d = imgData.data;
+    const cf = (259*(contrast+255)) / (255*(259-contrast));
+    for (let i=0; i<d.length; i+=4) {
+        if (d[i+3] < 10) continue;
+        let r=d[i], g=d[i+1], b=d[i+2];
+        r+=brightness; g+=brightness; b+=brightness;
+        r=cf*(r-128)+128; g=cf*(g-128)+128; b=cf*(b-128)+128;
+        const lum = 0.299*r + 0.587*g + 0.114*b;
+        r=lum+saturation*(r-lum); g=lum+saturation*(g-lum); b=lum+saturation*(b-lum);
+        d[i]=clamp(r); d[i+1]=clamp(g); d[i+2]=clamp(b);
+    }
+    ctx.putImageData(imgData, 0, 0);
+}
+
+function clamp(v) { return Math.min(255, Math.max(0, v)); }
+
+// ════════════════════════════════════════════
+//  AI SMART ENHANCE (Nano Banana 2 / Gemini)
+// ════════════════════════════════════════════
+let selectedAiPreset = 'enhance';
+let aiEnhancedBlob   = null;
+
+// ตรวจสอบว่า Gemini พร้อมหรือยัง
+async function checkAiStatus() {
+    try {
+        const r = await fetch('/api/ai-enhance', { method: 'POST', body: new FormData() });
+        const dot = S('ai-status-dot');
+        if (r.status === 400) {
+            dot.className = 'ml-auto w-2 h-2 rounded-full bg-green-400';
+            dot.title = 'Gemini พร้อมใช้งาน';
+        } else if (r.status === 503) {
+            dot.className = 'ml-auto w-2 h-2 rounded-full bg-red-400';
+            dot.title = 'ยังไม่ได้ตั้งค่า API Key';
+        }
+    } catch { /* silent */ }
+}
+
+// Preset chips
+document.querySelectorAll('.ai-preset').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.ai-preset').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedAiPreset = btn.dataset.preset;
+        S('custom-prompt-wrap').classList.toggle('hidden', selectedAiPreset !== 'custom');
+    });
+});
+
+// Enhance button
+S('ai-enhance-btn').addEventListener('click', async () => {
+    if (!removedBgBlob) {
+        alert('กรุณาอัพโหลดและลบพื้นหลังรูปก่อนครับ');
+        return;
+    }
+
+    const btn     = S('ai-enhance-btn');
+    const loading = S('ai-loading');
+    const result  = S('ai-result-wrap');
+
+    btn.disabled    = true;
+    S('ai-btn-icon').textContent = '⏳';
+    S('ai-btn-text').textContent = 'กำลังส่งให้ Gemini...';
+    loading.classList.remove('hidden');
+    result.classList.add('hidden');
+
+    try {
+        // ส่ง blob ที่ลบพื้นหลังแล้ว
+        const form = new FormData();
+        form.append('image', removedBgBlob, 'amulet.png');
+        form.append('preset', selectedAiPreset);
+        if (selectedAiPreset === 'custom') {
+            form.append('custom', S('ai-custom-prompt').value);
+        }
+
+        S('ai-loading-text').textContent = 'Gemini Flash กำลังแต่งภาพ...';
+        const resp = await fetch('/api/ai-enhance', { method: 'POST', body: form });
+
+        if (!resp.ok) {
+            const e = await resp.json();
+            throw new Error(e.error);
+        }
+
+        aiEnhancedBlob = await resp.blob();
+
+        // แสดง preview
+        S('ai-preview-img').src = URL.createObjectURL(aiEnhancedBlob);
+        result.classList.remove('hidden');
+
+    } catch (err) {
+        alert('❌ AI Enhance ล้มเหลว:\n' + err.message);
+    }
+
+    loading.classList.add('hidden');
+    btn.disabled = false;
+    S('ai-btn-icon').textContent = '🚀';
+    S('ai-btn-text').textContent = 'แต่งภาพด้วย AI';
+});
+
+// ใช้รูป AI แทนรูปเดิม
+S('ai-apply-result').addEventListener('click', async () => {
+    if (!aiEnhancedBlob) return;
+    removedBgBlob = aiEnhancedBlob;
+    await applyEnhancements(removedBgBlob);
+    S('ai-result-wrap').classList.add('hidden');
+    aiEnhancedBlob = null;
+});
+
+// ยกเลิก
+S('ai-discard-result').addEventListener('click', () => {
+    S('ai-result-wrap').classList.add('hidden');
+    aiEnhancedBlob = null;
+    S('ai-preview-img').src = '';
+});
+
+// ตรวจสอบสถานะ Gemini เมื่อเปิดหน้า result
+const origShowBgSection = showBgSection;
+function showBgSection(name) {
+    origShowBgSection(name);
+    if (name === 'result') checkAiStatus();
+}
+function showBgSection(name) {
+    uploadSection.classList.toggle('hidden',     name !== 'upload');
+    processingSection.classList.toggle('hidden', name !== 'processing');
+    resultSection.classList.toggle('hidden',     name !== 'result');
+}
+function fileToDataURL(file) {
+    return new Promise(res => { const r = new FileReader(); r.onload = e => res(e.target.result); r.readAsDataURL(file); });
+}
+function blobToImage(blob) {
+    return new Promise(res => { const img = new Image(); img.onload = () => res(img); img.src = URL.createObjectURL(blob); });
+}
+function loadImageFromFile(file) {
+    return new Promise(res => {
+        const img = new Image();
+        img.onload = () => res(img);
+        img.src = URL.createObjectURL(file);
+    });
+}
+async function resizeImage(file, maxPx) {
+    return new Promise(res => {
+        const img = new Image();
+        img.onload = () => {
+            const ratio = Math.min(maxPx/img.width, maxPx/img.height, 1);
+            const c = document.createElement('canvas');
+            c.width = Math.round(img.width*ratio); c.height = Math.round(img.height*ratio);
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            c.toBlob(b => res(b), 'image/png');  // PNG lossless → ไม่สูญเสียรายละเอียด
+        };
+        img.src = URL.createObjectURL(file);
+    });
+}
+
+
+// ════════════════════════════════════════════
+//  MODE 2: POSTER CREATION
+// ════════════════════════════════════════════
+const posterSlots  = [null, null, null, null]; // index 0,1,2=amulet 3=monk
+const posterCanvas = S('poster-canvas');
+// Setup poster upload zones
+for (let i = 0; i < 4; i++) {
+    const input = S(`pi-${i}`);
+    input.addEventListener('change', e => {
+        if (e.target.files[0]) setPosterSlot(i, e.target.files[0]);
+    });
+}
+
+function setPosterSlot(index, file) {
+    posterSlots[index] = file;
+    const zone    = S(`pz-${index}`);
+    const preview = S(`pz-${index}-preview`);
+    const url = URL.createObjectURL(file);
+    zone.classList.add('has-file');
+    const labels = [
+        ['พระ 1 (หลัก)', 'ขนาดใหญ่ ซ้าย'],
+        ['พระ 2', 'บน ขวา'],
+        ['พระ 3', 'ล่าง ขวา'],
+        ['พระเกจิ ✅', 'พื้นหลัง']
+    ];
+    preview.innerHTML = `
+        <img src="${url}" style="width:100%;height:90px;object-fit:cover;border-radius:10px;">
+        <p class="text-xs text-green-400 mt-1">${labels[index][0]}</p>
+    `;
+}
+
+S('generate-btn').addEventListener('click', async () => {
+    const missing = posterSlots.slice(0,4).findIndex(s => s === null);
+    if (missing !== -1) {
+        const names = ['พระ 1', 'พระ 2', 'พระ 3', 'รูปพระเกจิ'];
+        alert(`กรุณาอัพโหลด: ${names[missing]}`);
+        return;
+    }
+    const btn = S('generate-btn');
+    btn.classList.add('hidden');
+    S('poster-generating').classList.remove('hidden');
+    S('poster-preview').classList.add('hidden');
+
+    try {
+        await document.fonts.ready;
+        const dataURL = await generatePoster();
+        S('poster-img').src = dataURL;
+        S('poster-preview').classList.remove('hidden');
+        S('poster-preview').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch(err) {
+        alert('❌ เกิดข้อผิดพลาด: ' + err.message);
+    }
+
+    S('poster-generating').classList.add('hidden');
+    btn.classList.remove('hidden');
+    // reset steps
+    [1,2,3,4].forEach(i => {
+        S(`ps-${i}`).classList.remove('text-green-400','text-yellow-400');
+        S(`ps-${i}`).classList.add('text-gray-500');
+        S(`ps-${i}-icon`).textContent = '⏳';
+    });
+    S('poster-prog-bar').style.width = '0%';
+});
+
+S('poster-download-btn').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = S('poster-img').src;
+    a.download = `poster_amulet_${Date.now()}.png`;
+    a.click();
+});
+
+S('poster-reset-btn').addEventListener('click', () => {
+    S('poster-preview').classList.add('hidden');
+});
+
+// ─── POSTER CANVAS GENERATION ───
+function setPosterStep(step, done) {
+    const el   = S(`ps-${step}`);
+    const icon = S(`ps-${step}-icon`);
+    el.classList.remove('text-gray-500', 'text-yellow-400', 'text-green-400');
+    if (done) {
+        el.classList.add('text-green-400');
+        icon.textContent = '✅';
+    } else {
+        el.classList.add('text-yellow-400');
+        icon.textContent = '🔄';
+    }
+    S('poster-prog-bar').style.width = (step * 25) + '%';
+    S('poster-gen-text').textContent = done
+        ? (step < 4 ? `ลบพื้นหลังพระ ${step} เสร็จแล้ว` : 'สร้างโปสเตอร์เสร็จแล้ว!')
+        : (step < 4 ? `กำลังลบพื้นหลังพระ ${step}/3...` : 'กำลังสร้างโปสเตอร์...');
+}
+
+async function removeBgFromFile(file) {
+    const resized = await resizeImage(file, 2048);  // ใหญ่ขึ้น → คมชัดบน canvas 2400px
+    const form    = new FormData();
+    form.append('image', resized, 'image.jpg');
+    const resp = await fetch('/api/remove-bg', { method: 'POST', body: form });
+    if (!resp.ok) { const e = await resp.json().catch(() => ({})); throw new Error(e.error || 'ลบพื้นหลังไม่สำเร็จ'); }
+    return blobToImage(await resp.blob());
+}
+
+async function generatePoster() {
+    // ลบพื้นหลังพระทั้ง 3 ใบทีละภาพ (sequential)
+    setPosterStep(1, false);
+    const a1 = await removeBgFromFile(posterSlots[0]);
+    setPosterStep(1, true);
+
+    setPosterStep(2, false);
+    const a2 = await removeBgFromFile(posterSlots[1]);
+    setPosterStep(2, true);
+
+    setPosterStep(3, false);
+    const a3 = await removeBgFromFile(posterSlots[2]);
+    setPosterStep(3, true);
+
+    // โหลดรูปพระเกจิปกติ (ใช้เป็นพื้นหลัง)
+    setPosterStep(4, false);
+    const monk  = await loadImageFromFile(posterSlots[3]);
+    const text1 = S('poster-text1').value.trim();
+    const text2 = S('poster-text2').value.trim();
+
+    const W = 2400, H = 1256;  // 2x resolution สำหรับความคมชัดสูง
+    posterCanvas.width = W; posterCanvas.height = H;
+    const ctx = posterCanvas.getContext('2d');
+
+    drawCinematic(ctx, W, H, a1, a2, a3, monk, text1, text2);
+
+    setPosterStep(4, true);
+    S('poster-prog-bar').style.width = '100%';
+
+    return posterCanvas.toDataURL('image/png');  // PNG = lossless, คมชัดสูงสุด
+}
+
+// ══════════════════════════════════════════════════════════════
+//  🏛️  Thai Amulet Catalog Poster v2 — Reference-Matched
+//
+//  Design : ตามรูปตัวอย่าง — เหรียญชัด มีมิติ มีที่ว่าง
+//  Layer  : BG → Monk → Tint → BG-Coins(depth) → Overlays
+//           → Border → FG-Coins → Text
+//  Sizes  : a1=52%H (hero), a2=36%H, a3=32%H
+//  Depth  : BG-Coins 90-100%H semi-transparent → มิติแคตตาล็อก
+//  Monk   : ชัด ไม่เบลอ กลมกลืน ไม่มี workaround
+// ══════════════════════════════════════════════════════════════
+function drawCinematic(ctx, W, H, a1, a2, a3, monk, text1, text2) {
+    const SC = W / 1200;
+
+    // ══════════════════════════════════════════════════════
+    //  THEMES — 7 ชุดสี + layout สุ่มทุกครั้ง
+    // ══════════════════════════════════════════════════════
+    //  เหรียญใหญ่สุดโดดเด่นสุด + พระเกจิแทรกช่องว่างหลังเหรียญ
+    //  7 ธีม × 7 รูปแบบจัดวาง (layout) ที่แตกต่างกัน
+    //  a1=90%H (hero), a2=66%H, a3=58%H
+    //
+    const THEMES = [
+      // ── Layout A : Wide Spread — ซ้าย กลาง ขวา (แนวนอน) ──
+      { name:'ทองโบราณ', textPos:'bottom-center',
+        bg:['#1a1005','#100a03','#060402'],
+        glow:'rgba(200,150,40,0.30)', accent:'rgba(140,30,10,0.20)',
+        border:'rgba(200,160,50,0.50)',
+        coins:{ a1:{cx:.50,cy:.46,sz:.90,a:-.02},
+                a2:{cx:.13,cy:.46,sz:.66,a:-.05},
+                a3:{cx:.87,cy:.48,sz:.58,a:.04} },
+        bgCoins:{ b1:{cx:.50,cy:.40,sz:1.00,o:.14},
+                  b2:{cx:.84,cy:.38,sz:.80,o:.10} }
+      },
+      // ── Layout B : Pyramid △ — ใหญ่บน เล็กล่างสองข้าง ──
+      { name:'กรมท่าขลัง', textPos:'bottom-center',
+        bg:['#0a1230','#060c22','#030610'],
+        glow:'rgba(30,65,180,0.28)', accent:'rgba(15,35,110,0.22)',
+        border:'rgba(110,155,220,0.45)',
+        coins:{ a1:{cx:.50,cy:.28,sz:.90,a:.01},
+                a2:{cx:.16,cy:.66,sz:.66,a:-.04},
+                a3:{cx:.84,cy:.66,sz:.58,a:.04} },
+        bgCoins:{ b1:{cx:.50,cy:.50,sz:1.00,o:.12},
+                  b2:{cx:.82,cy:.30,sz:.78,o:.09} }
+      },
+      // ── Layout C : Inverted ▽ — เล็กบนสองข้าง ใหญ่ล่างกลาง ──
+      { name:'แดงชาด', textPos:'top-center',
+        bg:['#1e0808','#140404','#080202'],
+        glow:'rgba(190,45,20,0.26)', accent:'rgba(160,30,10,0.20)',
+        border:'rgba(210,120,70,0.48)',
+        coins:{ a1:{cx:.50,cy:.62,sz:.90,a:-.01},
+                a2:{cx:.15,cy:.26,sz:.66,a:-.04},
+                a3:{cx:.85,cy:.26,sz:.58,a:.04} },
+        bgCoins:{ b1:{cx:.50,cy:.44,sz:1.00,o:.14},
+                  b2:{cx:.18,cy:.58,sz:.78,o:.10} }
+      },
+      // ── Layout D : Left Hero — ใหญ่ซ้าย เล็กซ้อนขวา ──
+      { name:'เขียวพุทธ', textPos:'bottom-left',
+        bg:['#081a0c','#041006','#020804'],
+        glow:'rgba(40,160,80,0.22)', accent:'rgba(20,100,50,0.18)',
+        border:'rgba(130,195,120,0.42)',
+        coins:{ a1:{cx:.30,cy:.46,sz:.90,a:.02},
+                a2:{cx:.78,cy:.28,sz:.66,a:-.03},
+                a3:{cx:.82,cy:.66,sz:.58,a:.04} },
+        bgCoins:{ b1:{cx:.60,cy:.46,sz:1.00,o:.12},
+                  b2:{cx:.14,cy:.36,sz:.78,o:.10} }
+      },
+      // ── Layout E : Right Hero — ใหญ่ขวา เล็กซ้อนซ้าย ──
+      { name:'ม่วงราชา', textPos:'bottom-right',
+        bg:['#150818','#0c0510','#060208'],
+        glow:'rgba(125,55,185,0.24)', accent:'rgba(80,22,145,0.20)',
+        border:'rgba(175,135,215,0.45)',
+        coins:{ a1:{cx:.70,cy:.46,sz:.90,a:-.02},
+                a2:{cx:.22,cy:.28,sz:.66,a:-.05},
+                a3:{cx:.18,cy:.66,sz:.58,a:.04} },
+        bgCoins:{ b1:{cx:.40,cy:.46,sz:1.00,o:.12},
+                  b2:{cx:.85,cy:.36,sz:.80,o:.09} }
+      },
+      // ── Layout F : Diagonal ╲ — ไล่เฉียงซ้ายบน→ขวาล่าง ──
+      { name:'ทองแดงเข้ม', textPos:'top-right',
+        bg:['#180c05','#100804','#060402'],
+        glow:'rgba(195,115,30,0.28)', accent:'rgba(155,65,12,0.20)',
+        border:'rgba(215,155,55,0.50)',
+        coins:{ a1:{cx:.50,cy:.46,sz:.90,a:.01},
+                a2:{cx:.13,cy:.28,sz:.66,a:-.04},
+                a3:{cx:.87,cy:.64,sz:.58,a:.03} },
+        bgCoins:{ b1:{cx:.50,cy:.42,sz:1.00,o:.14},
+                  b2:{cx:.84,cy:.30,sz:.80,o:.10} }
+      },
+      // ── Layout G : Diagonal ╱ — ไล่เฉียงขวาบน→ซ้ายล่าง ──
+      { name:'ดำขลังทอง', textPos:'top-left',
+        bg:['#100e06','#080702','#040302'],
+        glow:'rgba(185,155,50,0.24)', accent:'rgba(105,82,22,0.18)',
+        border:'rgba(195,170,60,0.48)',
+        coins:{ a1:{cx:.50,cy:.46,sz:.90,a:-.01},
+                a2:{cx:.87,cy:.28,sz:.66,a:.04},
+                a3:{cx:.13,cy:.64,sz:.58,a:-.04} },
+        bgCoins:{ b1:{cx:.50,cy:.42,sz:1.00,o:.14},
+                  b2:{cx:.16,cy:.30,sz:.80,o:.10} }
+      },
+    ];
+    const T = THEMES[Math.floor(Math.random() * THEMES.length)];
+    const L = T.coins;
+
+    // ═══════════════════════════════════
+    //  LAYER 1 : BASE GRADIENT
+    // ═══════════════════════════════════
+    const bgG = ctx.createRadialGradient(W*0.50, H*0.44, 0, W*0.50, H*0.44, W*0.85);
+    bgG.addColorStop(0, T.bg[0]);
+    bgG.addColorStop(0.5, T.bg[1]);
+    bgG.addColorStop(1, T.bg[2]);
+    ctx.fillStyle = bgG;
+    ctx.fillRect(0, 0, W, H);
+
+    // ═══════════════════════════════════
+    //  LAYER 2 : MONK (ชัด ไม่เบลอ)
+    // ═══════════════════════════════════
+    ctx.save();
+    ctx.globalAlpha = 0.48;
+    ctx.filter = 'saturate(0.35) brightness(0.52) contrast(1.12)';
+
+    // face-priority: ใบหน้า (~18% จากบนรูป) → ปรากฏที่ ~22% ของ canvas
+    // พระเกจิเต็มพื้นหลัง กึ่งกลาง แสดงผ่านช่องว่างระหว่างพระเครื่อง
+    const faceAt = 0.18, faceTarget = H * 0.22;
+    const mkS = Math.max((W * 0.60) / monk.width, (H * 1.10) / monk.height);
+    const mkW = monk.width * mkS, mkH = monk.height * mkS;
+    const mkX = (W - mkW) / 2;
+    const mkY = faceTarget - mkH * faceAt;
+
+    ctx.drawImage(monk, mkX, mkY, mkW, mkH);
+    ctx.restore();
+
+    // ── Monk tint — เข้ากับโทนสี ──
+    ctx.save();
+    ctx.globalAlpha = 0.30;
+    ctx.fillStyle = T.bg[0];
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+
+    // ═══════════════════════════════════
+    //  LAYER 3 : BG-COINS (depth effect)
+    //  เหรียญขยายใหญ่มาก โปร่งใส สร้างมิติ
+    // ═══════════════════════════════════
+    const BG = T.bgCoins;
+    ctx.save();
+    ctx.filter = 'brightness(0.40) saturate(0.20) contrast(1.10)';
+    // BG coin 1 — ใช้ a1 ขยายใหญ่
+    ctx.globalAlpha = BG.b1.o;
+    {
+        const sz = H * BG.b1.sz;
+        const sc = sz / Math.max(a1.width, a1.height);
+        const bw = a1.width * sc, bh = a1.height * sc;
+        ctx.drawImage(a1, W*BG.b1.cx - bw/2, H*BG.b1.cy - bh/2, bw, bh);
+    }
+    // BG coin 2 — ใช้ a2
+    ctx.globalAlpha = BG.b2.o;
+    {
+        const sz = H * BG.b2.sz;
+        const sc = sz / Math.max(a2.width, a2.height);
+        const bw = a2.width * sc, bh = a2.height * sc;
+        ctx.drawImage(a2, W*BG.b2.cx - bw/2, H*BG.b2.cy - bh/2, bw, bh);
+    }
+    ctx.restore();
+
+    // ═══════════════════════════════════
+    //  LAYER 4 : COLOR OVERLAYS
+    // ═══════════════════════════════════
+    // Center glow
+    const glow = ctx.createRadialGradient(W*0.50, H*0.44, 0, W*0.50, H*0.44, W*0.50);
+    glow.addColorStop(0, T.glow);
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+
+    // Accent corners
+    let ac = ctx.createRadialGradient(0, 0, 0, 0, 0, W*0.48);
+    ac.addColorStop(0, T.accent); ac.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = ac; ctx.fillRect(0, 0, W, H);
+    ac = ctx.createRadialGradient(W, H, 0, W, H, W*0.48);
+    ac.addColorStop(0, T.accent); ac.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = ac; ctx.fillRect(0, 0, W, H);
+
+    // ═══════════════════════════════════
+    //  LAYER 5 : EDGE FADES + VIGNETTE
+    // ═══════════════════════════════════
+    let g;
+    g = ctx.createLinearGradient(0,0,W*0.05,0);
+    g.addColorStop(0,'rgba(0,0,0,0.60)'); g.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+    g = ctx.createLinearGradient(W*0.95,0,W,0);
+    g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(0,0,0,0.60)');
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+    g = ctx.createLinearGradient(0,0,0,H*0.06);
+    g.addColorStop(0,'rgba(0,0,0,0.50)'); g.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+    g = ctx.createLinearGradient(0,H*0.88,0,H);
+    g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(0,0,0,0.72)');
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+
+    // Vignette
+    const vgn = ctx.createRadialGradient(W*0.50,H*0.44,H*0.22,W*0.50,H*0.44,H*0.92);
+    vgn.addColorStop(0,'rgba(0,0,0,0)');
+    vgn.addColorStop(0.60,'rgba(0,0,0,0.06)');
+    vgn.addColorStop(1,'rgba(0,0,0,0.48)');
+    ctx.fillStyle = vgn; ctx.fillRect(0,0,W,H);
+
+    // ═══════════════════════════════════
+    //  LAYER 6 : BORDER
+    // ═══════════════════════════════════
+    ctx.save();
+    ctx.strokeStyle = T.border;
+    ctx.lineWidth = 2.5 * SC;
+    const m1 = 20 * SC;
+    ctx.strokeRect(m1, m1, W-m1*2, H-m1*2);
+    ctx.strokeStyle = T.border.replace(/[\d.]+\)$/,'0.20)');
+    ctx.lineWidth = 1.2 * SC;
+    const m2 = 34 * SC;
+    ctx.strokeRect(m2, m2, W-m2*2, H-m2*2);
+    const cf = 48 * SC;
+    ctx.strokeStyle = T.border;
+    ctx.lineWidth = 1.5 * SC;
+    [[m1,m1,1,1],[W-m1,m1,-1,1],[m1,H-m1,1,-1],[W-m1,H-m1,-1,-1]].forEach(([cx,cy,dx,dy]) => {
+        ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+cf*dx,cy); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx,cy+cf*dy); ctx.stroke();
+    });
+    ctx.restore();
+
+    // ═══════════════════════════════════
+    //  LAYER 7 : FOREGROUND COINS
+    //  a2,a3 ก่อน (อยู่หลัง) → a1 ทับบนสุด
+    // ═══════════════════════════════════
+    drawCoin(ctx, a2, W*L.a2.cx, H*L.a2.cy, H*L.a2.sz, L.a2.a, 1.00);
+    drawCoin(ctx, a3, W*L.a3.cx, H*L.a3.cy, H*L.a3.sz, L.a3.a, 1.00);
+    drawCoin(ctx, a1, W*L.a1.cx, H*L.a1.cy, H*L.a1.sz, L.a1.a, 1.00);
+
+    // ═══════════════════════════════════
+    //  LAYER 8 : TEXT
+    // ═══════════════════════════════════
+    drawPosterText(ctx, W, H, text1, text2, T.textPos);
+}
+
+// ─── HELPERS ───
+// Premium warm studio rendering + reflection
+function drawCoin(ctx, img, cx, cy, size, angle, alpha = 1) {
+    const scale = size / Math.max(img.width, img.height);
+    const dw = img.width * scale, dh = img.height * scale;
+
+    // ── REFLECTION (วาดก่อนเหรียญจริง → อยู่ข้างหลัง) ──
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.14;
+    ctx.translate(cx, cy + dh * 0.58);  // ใต้เหรียญ
+    ctx.rotate(angle);
+    ctx.scale(1, -0.38);               // กลับหัว + บีบแนวตั้ง
+    ctx.filter = 'blur(5px)';
+    ctx.drawImage(img, -dw/2, -dh/2, dw, dh);
+    ctx.restore();
+
+    // ── MAIN COIN ──
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // Pass 1: Hard directional shadow
+    ctx.save();
+    ctx.translate(cx, cy); ctx.rotate(angle);
+    ctx.shadowColor   = 'rgba(0,0,0,1)';
+    ctx.shadowBlur    = 85;
+    ctx.shadowOffsetX = 20;
+    ctx.shadowOffsetY = 26;
+    ctx.drawImage(img, -dw/2, -dh/2, dw, dh);
+    ctx.restore();
+
+    // Pass 2: Wide warm shadow (depth)
+    ctx.save();
+    ctx.translate(cx, cy); ctx.rotate(angle);
+    ctx.shadowColor   = 'rgba(20,8,0,0.72)';
+    ctx.shadowBlur    = 48;
+    ctx.shadowOffsetX = 8;
+    ctx.shadowOffsetY = 12;
+    ctx.drawImage(img, -dw/2, -dh/2, dw, dh);
+    ctx.restore();
+
+    // Pass 3: Warm ambient glow
+    ctx.save();
+    ctx.translate(cx, cy); ctx.rotate(angle);
+    ctx.shadowColor   = 'rgba(180,120,30,0.18)';
+    ctx.shadowBlur    = 55;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.drawImage(img, -dw/2, -dh/2, dw, dh);
+    ctx.restore();
+
+    // Pass 4: Gold rim light
+    ctx.save();
+    ctx.translate(cx, cy); ctx.rotate(angle);
+    ctx.shadowColor   = 'rgba(225,175,42,0.40)';
+    ctx.shadowBlur    = 20;
+    ctx.shadowOffsetX = -10;
+    ctx.shadowOffsetY = -10;
+    ctx.drawImage(img, -dw/2, -dh/2, dw, dh);
+    ctx.restore();
+
+    // Pass 5: Clean render — ultra-sharp
+    ctx.save();
+    ctx.translate(cx, cy); ctx.rotate(angle);
+    ctx.drawImage(img, -dw/2, -dh/2, dw, dh);
+    ctx.restore();
+
+    ctx.restore(); // restore globalAlpha
+}
+
+
+function drawPosterText(ctx, W, H, text1, text2, textPos) {
+    const s = W / 1200;  // scale factor (2x for 2400px canvas)
+    ctx.save();
+
+    // ── กำหนดตำแหน่งตาม textPos (สุ่มจาก theme) ──
+    const isTop = textPos && textPos.startsWith('top');
+    let baseX, baseY, align;
+    switch (textPos) {
+        case 'bottom-left':
+            baseX = W * 0.06; baseY = H - 60*s; align = 'left'; break;
+        case 'bottom-right':
+            baseX = W * 0.94; baseY = H - 60*s; align = 'right'; break;
+        case 'top-center':
+            baseX = W * 0.50; baseY = 90*s; align = 'center'; break;
+        case 'top-left':
+            baseX = W * 0.06; baseY = 90*s; align = 'left'; break;
+        case 'top-right':
+            baseX = W * 0.94; baseY = 90*s; align = 'right'; break;
+        default: // bottom-center
+            baseX = W * 0.50; baseY = H - 60*s; align = 'center'; break;
+    }
+
+    if (text1) {
+        ctx.font = `bold ${36*s}px 'Sarabun', sans-serif`;
+        ctx.textAlign = align;
+        ctx.shadowColor = 'rgba(0,0,0,1)';
+        ctx.shadowBlur  = 28 * s;
+        ctx.shadowOffsetX = 3 * s; ctx.shadowOffsetY = 4 * s;
+
+        // Golden gradient fill
+        const gTxt = ctx.createLinearGradient(W*0.3, 0, W*0.7, 0);
+        gTxt.addColorStop(0,   '#c8a030');
+        gTxt.addColorStop(0.3, '#f0d060');
+        gTxt.addColorStop(0.5, '#ffe878');
+        gTxt.addColorStop(0.7, '#f0d060');
+        gTxt.addColorStop(1,   '#c8a030');
+        ctx.fillStyle = gTxt;
+
+        const t1Y = isTop
+            ? baseY
+            : baseY - (text2 ? 28*s : 0);
+        ctx.fillText(text1, baseX, t1Y);
+    }
+
+    if (text2) {
+        ctx.font = `500 ${22*s}px 'Sarabun', sans-serif`;
+        ctx.textAlign = align;
+        ctx.shadowBlur = 20 * s;
+        ctx.fillStyle = 'rgba(255,230,180,0.88)';
+        const t2Y = isTop ? baseY + 32*s : baseY + 4*s;
+        ctx.fillText(text2, baseX, t2Y);
+    }
+
+    // Decorative golden line
+    if (text1 || text2) {
+        const lineW = 400 * s;
+        let lineX;
+        if (align === 'left') lineX = baseX;
+        else if (align === 'right') lineX = baseX - lineW;
+        else lineX = baseX - lineW/2;
+
+        // บน: เส้นอยู่ใต้ข้อความ / ล่าง: เส้นอยู่เหนือข้อความ
+        const lineY = isTop
+            ? baseY + (text2 ? 60*s : 24*s)
+            : baseY - (text2 ? 58*s : 22*s);
+
+        const grad = ctx.createLinearGradient(lineX, 0, lineX + lineW, 0);
+        grad.addColorStop(0,   'rgba(200,160,50,0)');
+        grad.addColorStop(0.2, 'rgba(200,160,50,0.70)');
+        grad.addColorStop(0.5, 'rgba(240,200,80,0.90)');
+        grad.addColorStop(0.8, 'rgba(200,160,50,0.70)');
+        grad.addColorStop(1,   'rgba(200,160,50,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(lineX, lineY, lineW, 2*s);
+    }
+
+    ctx.restore();
+}
+</script>
+</body>
+</html>
